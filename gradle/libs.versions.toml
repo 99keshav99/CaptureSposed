@@ -1,5 +1,5 @@
 [versions]
-app = "9.5.2"
+app = "9.5.3"
 kotlin = "2.4.21"
 xposed-api = "102.0.0"
 xposed-service = "102.0.0"
