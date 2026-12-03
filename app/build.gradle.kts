@@ -71,6 +71,7 @@ kotlin {
 
 dependencies {
     implementation(libs.appcompat)
+    implementation(libs.core.splashscreen)
     implementation(libs.activity.compose)
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)

@@ -32,8 +32,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -48,7 +50,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.getString
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.keshav.capturesposed.ui.theme.APPTheme
+import com.keshav.capturesposed.utils.ModuleReadiness
 import com.keshav.capturesposed.utils.PrefsUtils
 import com.keshav.capturesposed.utils.SuUtils
 import com.keshav.capturesposed.utils.XposedChecker
@@ -56,17 +60,23 @@ import java.util.function.Consumer
 
 class MainActivity : ComponentActivity() {
 
+    private var moduleReadiness by mutableStateOf(ModuleReadiness.Unknown)
     private var screenshotCounter = mutableIntStateOf(0)
     private var screenRecordingActive = mutableStateOf("")
     private lateinit var isScreenshotSwitchOn: MutableState<Boolean>
     private lateinit var isScreenRecordSwitchOn: MutableState<Boolean>
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         enableEdgeToEdge()
-        setTheme(R.style.Theme_APP)
         super.onCreate(savedInstanceState)
         screenshotCounter.intValue = savedInstanceState?.getInt("counter") ?: 0
-        PrefsUtils.loadPrefs()
+
+        moduleReadiness = XposedChecker.getReadiness()
+        splashScreen.setKeepOnScreenCondition { moduleReadiness == ModuleReadiness.Unknown }
+        XposedChecker.getReadinessAsLiveData().observe(this) { readiness ->
+            readiness?.let { moduleReadiness = it }
+        }
         isScreenshotSwitchOn = mutableStateOf(PrefsUtils.isScreenshotHookOn())
         isScreenRecordSwitchOn = mutableStateOf(PrefsUtils.isScreenRecordHookOn())
         PrefsUtils.getScreenshotHookActiveAsLiveData().observe(this) { isActive ->
@@ -167,23 +177,57 @@ class MainActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 horizontalAlignment = Alignment.Start
             ) {
-                MainCard(isScreenshotSwitchOn)
-                TestCard()
+                when (moduleReadiness) {
+                    ModuleReadiness.Unknown -> Unit
+                    ModuleReadiness.Ready, ModuleReadiness.NotActive -> {
+                        MainCard(
+                            moduleReadiness = moduleReadiness,
+                            isScreenshotSwitchOn = isScreenshotSwitchOn,
+                            isScreenRecordSwitchOn = isScreenRecordSwitchOn,
+                        )
+                        TestCard()
+                    }
+                }
             }
         }
     }
 
     @Composable
-    fun MainCard(isScreenshotSwitchOn: MutableState<Boolean>) {
+    fun MainCard(
+        moduleReadiness: ModuleReadiness,
+        isScreenshotSwitchOn: MutableState<Boolean>,
+        isScreenRecordSwitchOn: MutableState<Boolean>,
+    ) {
+        when (moduleReadiness) {
+            ModuleReadiness.Unknown -> Unit
+            ModuleReadiness.Ready -> MainCardContent(
+                ready = true,
+                isScreenshotSwitchOn = isScreenshotSwitchOn,
+                isScreenRecordSwitchOn = isScreenRecordSwitchOn,
+            )
+            ModuleReadiness.NotActive -> MainCardContent(
+                ready = false,
+                isScreenshotSwitchOn = isScreenshotSwitchOn,
+                isScreenRecordSwitchOn = isScreenRecordSwitchOn,
+            )
+        }
+    }
+
+    @Composable
+    private fun MainCardContent(
+        ready: Boolean,
+        isScreenshotSwitchOn: MutableState<Boolean>,
+        isScreenRecordSwitchOn: MutableState<Boolean>,
+    ) {
         OutlinedCard(modifier = Modifier.fillMaxWidth()){
             Column(modifier = Modifier.padding(16.dp)){
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ){
-                    if(XposedChecker.isEnabled()){
+                    if (ready) {
                         Icon(painterResource(R.drawable.checklist_24), getString(R.string.status))
-                    }else{
+                    } else {
                         Icon(painterResource(R.drawable.error_24), getString(R.string.error))
                     }
                     Text(getString(R.string.status_title), fontSize = 24.sp)
@@ -198,7 +242,7 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.padding(10.dp)
                     )
                 }
-                else if (!XposedChecker.isEnabled()) {
+                else if (!ready) {
                     Text(
                         text = getString(LocalContext.current, R.string.module_disabled),
                         fontSize = 20.sp,
