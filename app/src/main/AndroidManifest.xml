@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
 
     <application
+        android:name=".CaptureSposedApp"
         android:description="@string/xposed_description"
         android:label="@string/xposed_name"
         android:icon="@mipmap/ic_launcher"

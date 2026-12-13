@@ -3,7 +3,8 @@
 
     <style name="Theme.APP" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <style name="SplashTheme" parent="Theme.APP">
-        <item name="android:windowBackground">@drawable/splash_background</item>
+    <style name="SplashTheme" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background_color</item>
+        <item name="postSplashScreenTheme">@style/Theme.APP</item>
     </style>
 </resources>
